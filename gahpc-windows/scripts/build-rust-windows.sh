@@ -1,11 +1,11 @@
 #!/bin/bash
 # Cross-compile the Windows tray shell FROM macOS/Linux (needs zig or mingw-w64).
-# Usage: bash scripts/build-rust-windows.sh [x86_64-pc-windows-gnu|aarch64-pc-windows-gnu]
-# Building natively on Windows? Use scripts/build-rust-windows.ps1 instead.
+# Usage: bash gahpc-windows/scripts/build-rust-windows.sh [x86_64-pc-windows-gnu|aarch64-pc-windows-gnu]
+# Building natively on Windows? Use gahpc-windows/scripts/build-rust-windows.ps1 instead.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 WINDOWS_DIR="$PROJECT_DIR/gahpc-windows"
 TARGET="${1:-x86_64-pc-windows-gnu}"
 DEST_DIR="$PROJECT_DIR/build/windows"

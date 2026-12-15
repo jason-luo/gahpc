@@ -19,7 +19,7 @@ jobs:
       - name: Build app
         run: |
           xcodebuild \
-            -project gahpc.xcodeproj \
+            -project gahpc-macos/gahpc.xcodeproj \
             -scheme gahpc \
             -configuration Debug \
             -destination 'platform=macOS,arch=x86_64' \
@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild \
-            -project gahpc.xcodeproj \
+            -project gahpc-macos/gahpc.xcodeproj \
             -scheme gahpcTests \
             -configuration Debug \
             -destination 'platform=macOS,arch=x86_64' \

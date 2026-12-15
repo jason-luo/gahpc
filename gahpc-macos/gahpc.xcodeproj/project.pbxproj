@@ -27,7 +27,7 @@
 		DFF1E9D48EE76518391CF399 /* gahpcTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = gahpcTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		EB4CC3AA6B3CC1CC734C9427 /* ProxyController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProxyController.swift; sourceTree = "<group>"; };
 		F52FCB4BA38A5A2BE9AE35DF /* RustBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RustBridge.swift; sourceTree = "<group>"; };
-		F63F06432FECDE15000BBE22 /* ahpc-rs */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "ahpc-rs"; sourceTree = "<group>"; };
+		F63F06432FECDE15000BBE22 /* ahpc-rs */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../ahpc-rs"; sourceTree = "<group>"; };
 		F63F06452FECDE2B000BBE22 /* scripts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = scripts; sourceTree = "<group>"; };
 		F6F0173E2FEA8C7600E30771 /* gahpc.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = gahpc.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F6F017412FEA8C7600E30771 /* gahpcApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = gahpcApp.swift; sourceTree = "<group>"; };
@@ -451,7 +451,7 @@
 				);
 				LIBRARY_SEARCH_PATHS = (
 					"$(inherited)",
-					"$(PROJECT_DIR)/ahpc-rs/target/release",
+					"$(PROJECT_DIR)/../ahpc-rs/target/release",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.1;
 				MARKETING_VERSION = 1.0;
@@ -491,7 +491,7 @@
 				);
 				LIBRARY_SEARCH_PATHS = (
 					"$(inherited)",
-					"$(PROJECT_DIR)/ahpc-rs/target/release",
+					"$(PROJECT_DIR)/../ahpc-rs/target/release",
 				);
 				LLVM_LTO = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.1;

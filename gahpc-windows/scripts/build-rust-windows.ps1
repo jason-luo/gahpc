@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Use this script when you are already on Windows. The companion Bash script
-  (scripts/build-rust-windows.sh) is for cross-compiling from macOS/Linux and
+  (gahpc-windows/scripts/build-rust-windows.sh) is for cross-compiling from macOS/Linux and
   needs zig or mingw-w64; a native Windows build needs neither.
 
   Default: x86_64-pc-windows-msvc with rc.exe from the Windows SDK.
@@ -12,10 +12,10 @@
   the version resource is optional and only adds PE file/version metadata.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File scripts\build-rust-windows.ps1
+  powershell -ExecutionPolicy Bypass -File gahpc-windows\scripts\build-rust-windows.ps1
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File scripts\build-rust-windows.ps1 -Target x86_64-pc-windows-gnu
+  powershell -ExecutionPolicy Bypass -File gahpc-windows\scripts\build-rust-windows.ps1 -Target x86_64-pc-windows-gnu
 #>
 param(
     [ValidateSet(
@@ -32,7 +32,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $ScriptDir  = Split-Path -Parent $MyInvocation.MyCommand.Definition
-$ProjectDir = Split-Path -Parent $ScriptDir
+$ProjectDir = Split-Path -Parent (Split-Path -Parent $ScriptDir)
 $WindowsDir = Join-Path $ProjectDir 'gahpc-windows'
 $DestDir    = Join-Path $ProjectDir 'build\windows'
 $ObjDir     = Join-Path $DestDir 'obj'

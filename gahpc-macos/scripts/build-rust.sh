@@ -4,7 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="${SRCROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}"
-RUST_DIR="$PROJECT_DIR/ahpc-rs"
+RUST_DIR="$PROJECT_DIR/../ahpc-rs"
 LIB_NAME="libahpc.a"
 TARGET="x86_64-apple-darwin"
 DEST_DIR="$RUST_DIR/target/release"

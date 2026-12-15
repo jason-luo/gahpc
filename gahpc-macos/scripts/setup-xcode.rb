@@ -2,12 +2,12 @@
 # frozen_string_literal: true
 
 # Configure Xcode project for Rust static library integration.
-# Usage: ruby scripts/setup-xcode.rb
+# Usage: ruby gahpc-macos/scripts/setup-xcode.rb
 
 require 'xcodeproj'
 
 PROJECT_PATH = File.expand_path('../gahpc.xcodeproj', __dir__)
-RUST_LIB_DIR = File.expand_path('../ahpc-rs/target/release', __dir__)
+RUST_LIB_DIR = File.expand_path('../../ahpc-rs/target/release', __dir__)
 BRIDGING_HEADER = 'gahpc/gahpc-Bridging-Header.h'
 
 project = Xcodeproj::Project.open(PROJECT_PATH)
@@ -89,7 +89,7 @@ configs.each do |config|
   # Library search paths
   lib_paths = config.build_settings['LIBRARY_SEARCH_PATHS'] || ['$(inherited)']
   lib_paths = [lib_paths] unless lib_paths.is_a?(Array)
-  rust_lib_rel = '$(PROJECT_DIR)/ahpc-rs/target/release'
+  rust_lib_rel = '$(PROJECT_DIR)/../ahpc-rs/target/release'
   unless lib_paths.include?(rust_lib_rel)
     lib_paths << rust_lib_rel
     config.build_settings['LIBRARY_SEARCH_PATHS'] = lib_paths
