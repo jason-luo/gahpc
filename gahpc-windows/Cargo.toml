@@ -1,0 +1,39 @@
+[package]
+name = "gahpc-windows"
+version = "1.2.0"
+edition = "2021"
+description = "Windows system-tray shell for the shared AHP proxy engine"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "gahpc-windows"
+path = "src/main.rs"
+
+[dependencies]
+# Same engine commit the macOS app links; no FFI header needed from Rust.
+ahpc = { path = "../ahpc-rs" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Only the Win32 surface actually used. No winit / muda / tray-icon runtime.
+[dependencies.windows-sys]
+version = "0.61"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
