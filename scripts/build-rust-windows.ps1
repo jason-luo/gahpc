@@ -130,13 +130,29 @@ if (-not $SkipResource) {
 
 # 4. Pass the .res file to rustc without quoting problems on paths with spaces.
 #    CARGO_ENCODED_RUSTFLAGS is U+001F-separated, so "C:\Program Files\..." stays one arg.
+#    De-duplicate: if this script was already run in the same shell session, the
+#    variable still holds our link-arg from last time. Appending again links the
+#    .res twice -> CVTRES CVT1100 "duplicate resource" / LNK1123.
 if (Test-Path $ResFile) {
     $sep = [char]0x1F
-    $flags = @('-C', "link-arg=$ResFile") -join $sep
+    $needle = "link-arg=$ResFile"
+    $kept = [System.Collections.Generic.List[string]]::new()
     if ($env:CARGO_ENCODED_RUSTFLAGS) {
-        $flags = "$env:CARGO_ENCODED_RUSTFLAGS$sep$flags"
+        foreach ($token in $env:CARGO_ENCODED_RUSTFLAGS.Split($sep)) {
+            if (-not $token) { continue }
+            if ($token -eq $needle) {
+                # Drop the matching '-C' if it directly precedes this link-arg.
+                if ($kept.Count -gt 0 -and $kept[$kept.Count - 1] -eq '-C') {
+                    $kept.RemoveAt($kept.Count - 1)
+                }
+                continue
+            }
+            $kept.Add($token)
+        }
     }
-    $env:CARGO_ENCODED_RUSTFLAGS = $flags
+    # Always re-add exactly one fresh pair; this also heals an already-
+    # duplicated value left over from an earlier run in the same shell.
+    $env:CARGO_ENCODED_RUSTFLAGS = (@($kept) + @('-C', $needle)) -join $sep
 }
 
 # 5. Build.

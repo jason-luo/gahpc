@@ -64,7 +64,11 @@ else
   echo "⚠️  no resource compiler found: version resource skipped (tray icons still embedded)"
 fi
 if [ -n "$RES_FILE" ]; then
-  export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=$RES_FILE"
+  # Avoid stacking the same link-arg if this script is sourced/run twice in one shell.
+  case "${RUSTFLAGS:-}" in
+    *"link-arg=$RES_FILE"*) ;;
+    *) export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=$RES_FILE" ;;
+  esac
 fi
 
 if command -v cargo-zigbuild >/dev/null 2>&1; then
