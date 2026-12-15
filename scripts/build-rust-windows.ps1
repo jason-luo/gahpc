@@ -156,7 +156,8 @@ New-Item -ItemType Directory -Force -Path $DestDir | Out-Null
 Copy-Item $exePath (Join-Path $DestDir 'gahpc-windows.exe') -Force
 Copy-Item (Join-Path $WindowsDir 'install-autostart.ps1') $DestDir -Force
 Copy-Item (Join-Path $WindowsDir 'uninstall-autostart.ps1') $DestDir -Force
+Copy-Item (Join-Path $WindowsDir 'client.example.json') $DestDir -Force
 
 Write-Host "Built: $(Join-Path $DestDir 'gahpc-windows.exe')"
-Write-Host 'Deploy gahpc-windows.exe + client.json in the same folder (portable mode),'
+Write-Host 'Copy client.example.json to client.json in the same folder (portable mode),'
 Write-Host 'or put client.json in %APPDATA%\ahpc\. Run install-autostart.ps1 for login autostart.'

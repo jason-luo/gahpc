@@ -1,0 +1,11 @@
+{
+  "proxy_server_address": "198.51.100.10",
+  "proxy_server_port": 8090,
+  "bind_address": "127.0.0.1",
+  "listen_port": 8089,
+  "rsa_public_key": "-----BEGIN PUBLIC KEY-----\n在这里粘贴 PEM 公钥内容\n-----END PUBLIC KEY-----\n",
+  "cipher": "aes-256-ctr",
+  "timeout": 240,
+  "workers": 2,
+  "auto_start": false
+}
