@@ -63,14 +63,38 @@ fn wide(value: &str) -> Vec<u16> {
     value.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-/// `CreateIconFromResourceEx` expects an ICONDIRENTRY + DIB, i.e. the `.ico`
-/// file minus its 6-byte ICONDIR header.
+/// `CreateIconFromResourceEx` takes raw RT_ICON bits: the ICONIMAGE
+/// (BITMAPINFOHEADER + XOR + AND masks), NOT the 6-byte ICONDIR followed by
+/// the 16-byte ICONDIRENTRY that prefix it in a `.ico` file. Passing the
+/// directory made Windows read 0x00001010 as `biSize` and return NULL, so no
+/// tray icon was ever displayed.
 fn icon_from_ico(bytes: &'static [u8]) -> HICON {
-    if bytes.len() <= 6 {
+    if bytes.len() < 22 {
         return ptr::null_mut();
     }
-    let bits = &bytes[6..];
-    unsafe { CreateIconFromResourceEx(bits.as_ptr(), bits.len() as u32, 1, 0x0003_0000, 16, 16, 0) }
+    // dwImageOffset is the last field of the first ICONDIRENTRY (bytes 18..22).
+    let offset = u32::from_le_bytes([bytes[18], bytes[19], bytes[20], bytes[21]]) as usize;
+    if offset >= bytes.len() {
+        return ptr::null_mut();
+    }
+    let image = &bytes[offset..];
+
+    // The API requires a DWORD-aligned buffer. A `&[u8]` from a static is not
+    // guaranteed aligned (and offset 22 is not a multiple of 4), so copy into
+    // an aligned Vec<u32> before handing the bits to user32.
+    let mut aligned = vec![0u32; (image.len() + 3) / 4];
+    unsafe {
+        ptr::copy_nonoverlapping(image.as_ptr(), aligned.as_mut_ptr().cast::<u8>(), image.len());
+        CreateIconFromResourceEx(
+            aligned.as_ptr().cast::<u8>(),
+            image.len() as u32,
+            1,
+            0x0003_0000,
+            16,
+            16,
+            0,
+        )
+    }
 }
 
 fn notify(state: &AppState, message: u32, with_callback: bool) {
@@ -95,8 +119,11 @@ fn notify(state: &AppState, message: u32, with_callback: bool) {
     });
     let count = tip.len().min(data.szTip.len());
     data.szTip[..count].copy_from_slice(&tip[..count]);
-    unsafe {
-        Shell_NotifyIconW(message, &data);
+    if unsafe { Shell_NotifyIconW(message, &data) } == 0 {
+        app_log::error(&format!(
+            "托盘图标更新失败 (message={message}, err={})",
+            unsafe { GetLastError() }
+        ));
     }
 }
 
@@ -358,6 +385,14 @@ pub fn run(config_path: PathBuf, config: ClientConfig, autostart_enabled: bool) 
 
     let running_icon = icon_from_ico(RUNNING_ICO);
     let stopped_icon = icon_from_ico(STOPPED_ICO);
+    if running_icon.is_null() || stopped_icon.is_null() {
+        return Err(format!(
+            "托盘图标创建失败 (running={}, stopped={}, err={})",
+            running_icon.is_null(),
+            stopped_icon.is_null(),
+            unsafe { GetLastError() }
+        ));
+    }
 
     let state = AppState {
         hwnd,
