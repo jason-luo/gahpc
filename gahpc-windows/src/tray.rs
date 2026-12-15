@@ -22,7 +22,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, DestroyIcon, DestroyMenu, DispatchMessageW, GetCursorPos, GetMessageW,
     KillTimer, PostMessageW, PostQuitMessage, RegisterClassW, SetForegroundWindow, SetTimer,
     TrackPopupMenuEx, TranslateMessage, HICON, HWND_MESSAGE, MF_CHECKED, MF_SEPARATOR, MF_STRING,
-    TPM_RIGHTBUTTON, WM_APP, WM_COMMAND, WM_DESTROY, WM_RBUTTONUP, WM_TIMER, WNDCLASSW,
+    TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_APP, WM_COMMAND, WM_DESTROY, WM_NULL, WM_RBUTTONUP,
+    WM_TIMER, WNDCLASSW,
 };
 
 const TRAY_UID: u32 = 1;
@@ -131,19 +132,25 @@ fn refresh_icon(state: &mut AppState) {
     notify(state, NIM_MODIFY, false);
 }
 
-fn show_menu(state: &AppState) {
+/// Show the context menu and return the selected command id (0 = dismissed).
+///
+/// Uses `TPM_RETURNCMD` so the selection is returned synchronously instead of
+/// being dispatched as `WM_COMMAND` from inside `TrackPopupMenuEx`'s nested
+/// message loop. Combined with calling this WITHOUT the STATE lock held, that
+/// avoids the re-entrant mutex deadlock that froze the UI on right-click.
+fn show_menu(hwnd: HWND, running: bool, autostart_enabled: bool) -> usize {
     unsafe {
         let menu = CreatePopupMenu();
         if menu.is_null() {
-            return;
+            return 0;
         }
-        let status = wide(if state.running {
+        let status = wide(if running {
             "状态：运行中"
         } else {
             "状态：已停止"
         });
-        let toggle = wide(if state.running { "停止代理" } else { "启动代理" });
-        let autostart = wide(if state.autostart {
+        let toggle = wide(if running { "停止代理" } else { "启动代理" });
+        let autostart = wide(if autostart_enabled {
             "开机自启（已启用）"
         } else {
             "开机自启"
@@ -155,7 +162,7 @@ fn show_menu(state: &AppState) {
         AppendMenuW(menu, MF_STRING, ID_CONFIG, config_label.as_ptr());
         AppendMenuW(
             menu,
-            MF_STRING | if state.autostart { MF_CHECKED } else { 0 },
+            MF_STRING | if autostart_enabled { MF_CHECKED } else { 0 },
             ID_AUTOSTART,
             autostart.as_ptr(),
         );
@@ -165,10 +172,21 @@ fn show_menu(state: &AppState) {
 
         let mut point: POINT = std::mem::zeroed();
         GetCursorPos(&mut point);
-        // Without this the menu can stay visible behind other windows.
-        SetForegroundWindow(state.hwnd);
-        TrackPopupMenuEx(menu, TPM_RIGHTBUTTON, point.x, point.y, state.hwnd, ptr::null());
+        // Set the owner foreground so the menu closes on an outside click.
+        SetForegroundWindow(hwnd);
+        let selected = TrackPopupMenuEx(
+            menu,
+            TPM_RIGHTBUTTON | TPM_RETURNCMD,
+            point.x,
+            point.y,
+            hwnd,
+            ptr::null(),
+        );
         DestroyMenu(menu);
+        // Classic tray-menu fix: a queued WM_NULL lets the menu actually lose
+        // focus and disappear instead of lingering on top of the desktop.
+        PostMessageW(hwnd, WM_NULL, 0, 0);
+        selected as usize
     }
 }
 
@@ -252,75 +270,30 @@ unsafe extern "system" fn wnd_proc(
 ) -> LRESULT {
     match message {
         WM_TRAYICON if lparam as u32 == WM_RBUTTONUP => {
-            if let Some(state) = STATE.get().and_then(|s| s.lock().ok()) {
-                show_menu(&state);
+            // Snapshot only the fields the menu needs, then DROP the guard
+            // before entering TrackPopupMenuEx's nested message loop.
+            let snapshot = with_state(|s| (s.running, s.autostart));
+            if let Some((running, autostart_enabled)) = snapshot {
+                let selected = show_menu(hwnd, running, autostart_enabled);
+                if selected != 0 {
+                    handle_command(hwnd, selected);
+                }
             }
             0
         }
         WM_COMMAND => {
-            let id = wparam & 0xffff;
-            match id {
-                ID_TOGGLE => {
-                    let (running, config) = with_state(|s| (s.running, s.config.clone()))
-                        .unwrap_or((false, ClientConfig::default()));
-                    if running {
-                        spawn_stop(hwnd);
-                    } else {
-                        spawn_start(hwnd, config);
-                    }
-                }
-                ID_CONFIG => {
-                    if let Some(path) = with_state(|s| s.config_path.clone()) {
-                        open_config(&path);
-                    }
-                }
-                ID_AUTOSTART => {
-                    let currently = with_state(|s| s.autostart).unwrap_or(false);
-                    let result = if currently {
-                        autostart::disable()
-                    } else {
-                        autostart::enable()
-                    };
-                    match result {
-                        Ok(()) => {
-                            let next = !currently;
-                            if let Some(state) = STATE.get().and_then(|s| s.lock().ok()) {
-                                let mut state = state;
-                                state.autostart = next;
-                            }
-                            app_log::info(if next { "已启用开机自启" } else { "已关闭开机自启" });
-                        }
-                        Err(e) => app_log::error(&e),
-                    }
-                }
-                ID_EXIT => {
-                    // Termination path: a blocking stop is acceptable and
-                    // guarantees the listening port is released.
-                    bridge::stop();
-                    if let Some(state) = STATE.get().and_then(|s| s.lock().ok()) {
-                        notify(&state, NIM_DELETE, false);
-                        DestroyIcon(state.running_icon);
-                        DestroyIcon(state.stopped_icon);
-                    }
-                    KillTimer(hwnd, TIMER_ID);
-                    PostQuitMessage(0);
-                }
-                _ => {}
-            }
+            handle_command(hwnd, wparam & 0xffff);
             0
         }
         WM_TIMER if wparam == TIMER_ID => {
             let running = bridge::status();
-            let mut changed = false;
             if let Some(state) = STATE.get().and_then(|s| s.lock().ok()) {
                 let mut state = state;
                 if state.running != running {
                     state.running = running;
-                    changed = true;
                     refresh_icon(&mut state);
                 }
             }
-            let _ = changed;
             0
         }
         WM_PROXY_RESULT => {
@@ -339,6 +312,59 @@ unsafe extern "system" fn wnd_proc(
             0
         }
         _ => DefWindowProcW(hwnd, message, wparam, lparam),
+    }
+}
+
+/// Execute a menu command. Called only after `show_menu` has returned (no
+/// nested menu loop active) or from a genuine WM_COMMAND, so taking the STATE
+/// lock here can never re-enter itself.
+fn handle_command(hwnd: HWND, id: usize) {
+    unsafe {
+        match id {
+            ID_TOGGLE => {
+                let (running, config) = with_state(|s| (s.running, s.config.clone()))
+                    .unwrap_or((false, ClientConfig::default()));
+                if running {
+                    spawn_stop(hwnd);
+                } else {
+                    spawn_start(hwnd, config);
+                }
+            }
+            ID_CONFIG => {
+                if let Some(path) = with_state(|s| s.config_path.clone()) {
+                    open_config(&path);
+                }
+            }
+            ID_AUTOSTART => {
+                let currently = with_state(|s| s.autostart).unwrap_or(false);
+                let result = if currently {
+                    autostart::disable()
+                } else {
+                    autostart::enable()
+                };
+                match result {
+                    Ok(()) => {
+                        let next = !currently;
+                        with_state(|s| s.autostart = next);
+                        app_log::info(if next { "已启用开机自启" } else { "已关闭开机自启" });
+                    }
+                    Err(e) => app_log::error(&e),
+                }
+            }
+            ID_EXIT => {
+                // Termination path: a blocking stop is acceptable and
+                // guarantees the listening port is released.
+                bridge::stop();
+                if let Some(state) = STATE.get().and_then(|s| s.lock().ok()) {
+                    notify(&state, NIM_DELETE, false);
+                    DestroyIcon(state.running_icon);
+                    DestroyIcon(state.stopped_icon);
+                }
+                KillTimer(hwnd, TIMER_ID);
+                PostQuitMessage(0);
+            }
+            _ => {}
+        }
     }
 }
 
